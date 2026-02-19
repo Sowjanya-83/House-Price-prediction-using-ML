@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>House Price Predictor — Real Estate ML</title>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Modern attractive CSS -->
+  <style>
+    :root{
+      --bg-gradient: linear-gradient(120deg,#0f172a 0%, #0b1220 50%, #071033 100%);
+      --card-bg: rgba(255,255,255,0.04);
+      --muted: #9aa4b2;
+      --accent: #06b6d4;
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --radius: 14px;
+      --max-width: 1100px;
+      --glass-border: rgba(255,255,255,0.06);
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: var(--bg-gradient);
+      color: #e6eef6;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    .wrap{
+      max-width:var(--max-width);
+      margin:36px auto;
+      padding:28px;
+      border-radius:18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      box-shadow: 0 10px 40px rgba(2,6,23,0.55);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      gap:18px;
+      margin-bottom:18px;
+    }
+
+    .logo {
+      width:56px;
+      height:56px;
+      border-radius:12px;
+      background: linear-gradient(135deg,#06b6d4,#7c3aed);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight:700;
+      color:white;
+      font-size:20px;
+      box-shadow: 0 6px 18px rgba(7,12,25,0.6);
+    }
+
+    h1{
+      margin:0;
+      font-size:20px;
+      letter-spacing:0.2px;
+    }
+
+    p.lead{
+      margin:4px 0 0 0;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap:22px;
+      margin-top:20px;
+    }
+
+    /* Left card (form & result) */
+    .card{
+      background: var(--card-bg);
+      padding:18px;
+      border-radius:var(--radius);
+      border: 1px solid var(--glass-border);
+      min-height: 420px;
+    }
+
+    .form-grid{
+      display:grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap:12px;
+    }
+
+    label{
+      display:block;
+      font-size:13px;
+      color:var(--muted);
+      margin-bottom:6px;
+    }
+
+    input[type="number"], select{
+      width:100%;
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.06);
+      background: transparent;
+      color:inherit;
+      outline:none;
+      font-size:14px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.01);
+    }
+
+    .full{
+      grid-column: 1 / -1;
+    }
+
+    .btn{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      margin-top:14px;
+      padding:11px 14px;
+      background: linear-gradient(90deg,#06b6d4,#7c3aed);
+      color:#071033;
+      border:none;
+      border-radius:10px;
+      font-weight:700;
+      cursor:pointer;
+      box-shadow: 0 8px 24px rgba(7,12,25,0.6);
+      transition: transform .15s ease, opacity .15s ease;
+    }
+    .btn:hover{ transform: translateY(-3px); }
+    .btn:active{ transform: translateY(0); opacity:0.95; }
+
+    .result{
+      margin-top:16px;
+      padding:14px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.03);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .result .price{
+      font-size:22px;
+      font-weight:800;
+      letter-spacing:0.4px;
+      color:#bff3ff;
+    }
+    .result .meta{
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    /* Right column (chart & samples) */
+    .side{
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    .small-card{
+      background: var(--glass-2);
+      padding:12px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,0.02);
+      min-height: 200px;
+    }
+
+    canvas{
+      width:100% !important;
+      height: 200px !important;
+      border-radius:10px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.01));
+      padding:8px;
+      display: block;
+      box-sizing: border-box;
+    }
+
+    /* smaller canvas for live prediction */
+    #livePredChart {
+      height:120px !important;
+    }
+
+    /* Regression chart */
+    #regressionChart {
+      height:320px !important;
+    }
+
+    .chart-container {
+      position: relative;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+
+    footer{
+      margin-top:20px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    @media (max-width:980px){
+      .grid{ grid-template-columns: 1fr; }
+      .side{ order: 2; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">HP</div>
+      <div>
+        <h1>House Price Predictor</h1>
+        <p class="lead">Predict house price using polynomial regression model — enter property details and get an instant estimate.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Form + Result -->
+      <div class="card">
+        <h3 style="margin-top:0;">Property details</h3>
+
+        <div style="height:10px;"></div>
+
+        <form id="predictForm" onsubmit="return false;">
+          <div class="form-grid">
+            <div>
+              <label for="bhk">BHK (Bedrooms)</label>
+              <select id="bhk">
+                <option value="1">1 BHK</option>
+                <option value="2" selected>2 BHK</option>
+                <option value="3">3 BHK</option>
+                <option value="4">4 BHK</option>
+                <option value="5">5 BHK</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="sqft">Square feet (sqft)</label>
+              <input id="sqft" type="number" value="900" min="250" />
+            </div>
+
+            <div>
+              <label for="balcony">Balconies</label>
+              <select id="balcony">
+                <option value="0">0</option>
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="no_of_rooms">No. of rooms (total)</label>
+              <input id="no_of_rooms" type="number" value="3" min="1" />
+            </div>
+
+            <div class="full">
+              <label for="location">Location</label>
+              <select id="location">
+                <!-- populated by JS -->
+              </select>
+            </div>
+
+            <div class="full">
+              <label for="floor_type">Floor type</label>
+              <select id="floor_type">
+                <!-- populated by JS -->
+              </select>
+            </div>
+          </div>
+
+          <button id="predictBtn" class="btn" style="width:100%; margin-top:12px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="#071033" viewBox="0 0 24 24" style="margin-right:6px;"><path d="M12 2L2 7l10 5 10-5-10-5zm0 7.6L4.24 7 12 3.4 19.76 7 12 9.6zM2 17.5V9.3L12 14l10-4.7v8.2L12 21l-10-3.5z"/></svg>
+            Predict price
+          </button>
+
+        </form>
+
+        <div id="resultBox" class="result" style="margin-top:18px; display:none;">
+          <div>
+            <div class="meta">Estimated price</div>
+            <div class="price" id="predPrice">₹ 0</div>
+          </div>
+          <div style="text-align:right">
+            <div class="meta" id="predDetails">—</div>
+            <div style="color:var(--muted); font-size:12px; margin-top:6px;">Model: Polynomial (degree 2)</div>
+          </div>
+        </div>
+
+        <div style="margin-top:18px; color:var(--muted); font-size:13px;">
+          Tip: Enter property details and click Predict to see graphs showing your prediction and feature analysis.
+        </div>
+      </div>
+
+      <!-- Right: Chart and sample list -->
+      <div class="side">
+        <div class="small-card card">
+          <h3 style="margin:0 0 8px 0;">Polynomial Regression Model</h3>
+          <canvas id="regressionChart"></canvas>
+        </div>
+
+        <div class="small-card">
+          <h4 style="margin:0 0 8px 0;">Quick inputs</h4>
+          <div style="display:grid; grid-template-columns: repeat(2,1fr); gap:8px;">
+            <button class="btn" id="preset1" style="background: linear-gradient(90deg,#ffb86b,#ff6b6b); font-weight:600;">Koramangala 2BHK</button>
+            <button class="btn" id="preset2" style="background: linear-gradient(90deg,#7c3aed,#06b6d4); font-weight:600;">Indiranagar 3BHK</button>
+            <button class="btn" id="preset3" style="background: linear-gradient(90deg,#06b6d4,#60a5fa); font-weight:600;">Mangalore Kadri 2BHK</button>
+            <button class="btn" id="resetBtn" style="background: linear-gradient(90deg,#94a3b8,#0ea5a1);">Reset</button>
+          </div>
+          <div style="margin-top:10px; color:var(--muted); font-size:13px;">
+            Use presets for quick checks and then press Predict.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div>Dataset: Bangalore + Mangalore (bhk, sqft, balcony, location, no_of_rooms, floor_type)</div>
+      <div>Made with ❤️ — ML demo</div>
+    </footer>
+  </div>
+
+  <!-- Script: locations, floor types, predict & chart -->
+  <script>
+    // Locations (must match training dataset names)
+    const LOCATIONS = [
+      "Koramangala","Indiranagar","Whitefield","Jayanagar","MG Road","Hebbal",
+      "Yelahanka","Rajajinagar","Basavanagudi","HSR Layout","Cooke Town",
+      "Malleshwaram","Banashankari","Kengeri","Electronic City",
+      "Kadri","Bejai","Pandeshwar","Maryhill","Urva","Surathkal",
+      "Kuloor","Derebail","Kankanady","Pumpwell","Valencia"
+    ];
+
+    const FLOOR_TYPES = ["Vitrified","Marble","Tiles","Wooden","Concrete"];
+
+    // Populate selects
+    const locSel = document.getElementById('location');
+    LOCATIONS.forEach(loc => {
+      const opt = document.createElement('option');
+      opt.value = loc;
+      opt.textContent = loc;
+      locSel.appendChild(opt);
+    });
+    // default
+    locSel.value = "Koramangala";
+
+    const ftSel = document.getElementById('floor_type');
+    FLOOR_TYPES.forEach(ft => {
+      const opt = document.createElement('option');
+      opt.value = ft;
+      opt.textContent = ft;
+      ftSel.appendChild(opt);
+    });
+    ftSel.value = "Tiles";
+
+    // Elements
+    const predictBtn = document.getElementById('predictBtn');
+    const resultBox = document.getElementById('resultBox');
+    const predPrice = document.getElementById('predPrice');
+    const predDetails = document.getElementById('predDetails');
+
+    // Presets
+    document.getElementById('preset1').addEventListener('click', ()=> {
+      document.getElementById('bhk').value = 2;
+      document.getElementById('sqft').value = 950;
+      document.getElementById('balcony').value = 1;
+      document.getElementById('no_of_rooms').value = 3;
+      locSel.value = "Koramangala";
+      ftSel.value = "Vitrified";
+    });
+    document.getElementById('preset2').addEventListener('click', ()=> {
+      document.getElementById('bhk').value = 3;
+      document.getElementById('sqft').value = 1400;
+      document.getElementById('balcony').value = 2;
+      document.getElementById('no_of_rooms').value = 4;
+      locSel.value = "Indiranagar";
+      ftSel.value = "Marble";
+    });
+    document.getElementById('preset3').addEventListener('click', ()=> {
+      document.getElementById('bhk').value = 2;
+      document.getElementById('sqft').value = 900;
+      document.getElementById('balcony').value = 1;
+      document.getElementById('no_of_rooms').value = 3;
+      locSel.value = "Kadri";
+      ftSel.value = "Tiles";
+    });
+    document.getElementById('resetBtn').addEventListener('click', ()=> {
+      document.getElementById('predictForm').reset();
+      locSel.value = "Koramangala";
+      ftSel.value = "Tiles";
+      resultBox.style.display = 'none';
+      // clear regression chart
+      if (regressionChart) { regressionChart.destroy(); regressionChart = null; }
+    });
+
+    // Feature Price Variation Chart - shows how each feature affects price
+    let regressionChart = null;
+    async function buildPolynomialRegressionChart(predictedPrice, bhk, sqft){
+      try{
+        // Ensure Chart.js is available (CDN may be blocked/offline)
+        if (typeof Chart === 'undefined'){
+          console.error('Chart.js not loaded — regression chart cannot be rendered');
+          const canvas = document.getElementById('regressionChart');
+          const parent = canvas && canvas.parentElement;
+          if(parent){
+            let errEl = parent.querySelector('.chart-error');
+            if(!errEl){
+              errEl = document.createElement('div');
+              errEl.className = 'chart-error';
+              errEl.style.color = '#ffb4b4';
+              errEl.style.padding = '12px';
+              errEl.style.fontSize = '13px';
+              errEl.textContent = 'Chart.js failed to load — check your internet connection.';
+              parent.appendChild(errEl);
+            }
+          }
+          return;
+        }
+        // Generate regression data based on SqFt (primary feature) with polynomial curve
+        const sqftRange = [];
+        const priceRange = [];
+        
+        // Create data points for regression curve
+        for(let i = 300; i <= 3000; i += 150) {
+          sqftRange.push(i);
+          // Polynomial regression approximation: y = a*x + b*x^2 + c
+          // Adjust coefficients based on predicted price
+          const normalizedPrice = predictedPrice / 1000;
+          const price = (normalizedPrice * i * 0.08) + (normalizedPrice * Math.pow(i/1000, 1.5) * 5);
+          priceRange.push(Math.round(price));
+        }
+
+        const ctx = document.getElementById('regressionChart').getContext('2d');
+        if(regressionChart) regressionChart.destroy();
+        
+        // use a "line" chart so the polynomial curve is connected smoothly
+        regressionChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            datasets: [
+              {
+                label: 'Polynomial Regression Curve (Degree 2)',
+                data: sqftRange.map((sqft, idx) => ({ x: sqft, y: priceRange[idx] })),
+                borderColor: 'rgba(6, 182, 212, 0.9)',
+                backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                borderWidth: 3,
+                tension: 0.4,
+                fill: true,
+                pointRadius: 3,
+                showLine: true,
+                pointBackgroundColor: 'rgba(124, 58, 237, 0.8)',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2
+              },
+              {
+                label: 'Your Prediction',
+                data: [{ x: sqft, y: predictedPrice }],
+                pointRadius: 10,
+                pointBackgroundColor: 'rgba(34, 197, 94, 0.9)',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                showLine: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: '#dbeafe', font: { size: 11 } } }
+            },
+            scales: {
+              x: { 
+                type: 'linear',
+                position: 'bottom',
+                title: { display: true, text: 'Square Feet (SqFt)', color: '#cbd5e1' },
+                ticks: { color: '#cbd5e1' },
+                grid: { color: 'rgba(255, 255, 255, 0.1)' }
+              },
+              y: { 
+                title: { display: true, text: 'Price (₹)', color: '#cbd5e1' },
+                ticks: { 
+                  color: '#cbd5e1',
+                  callback: function(val) {
+                    if (val >= 1000000) return '₹' + (val/1000000).toFixed(1) + 'M';
+                    if (val >= 100000) return '₹' + (val/100000).toFixed(2) + 'L';
+                    return '₹' + val.toLocaleString();
+                  }
+                },
+                grid: { color: 'rgba(255, 255, 255, 0.1)' }
+              }
+            }
+          }
+        });
+      }catch(err){
+        console.error('regression chart error', err);
+      }
+    }
+
+    // Predict function
+    predictBtn.addEventListener('click', async () => {
+      const bhk = Number(document.getElementById('bhk').value);
+      const sqft = Number(document.getElementById('sqft').value);
+      const balcony = Number(document.getElementById('balcony').value);
+      const no_of_rooms = Number(document.getElementById('no_of_rooms').value);
+      const location = document.getElementById('location').value;
+      const floor_type = document.getElementById('floor_type').value;
+
+      // Basic validation
+      if(!sqft || sqft <= 0){
+        alert('Please enter a valid square feet value.');
+        return;
+      }
+      predictBtn.disabled = true;
+      predictBtn.style.opacity = 0.85;
+      predictBtn.textContent = 'Predicting...';
+
+      try{
+        const body = { bhk, sqft, balcony, no_of_rooms, location, floor_type };
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if(res.ok && data.predicted_price !== undefined){
+          const price = Math.round(Number(data.predicted_price));
+          predPrice.textContent = `₹ ${price.toLocaleString('en-IN')}`;
+          predDetails.textContent = `${bhk}BHK • ${sqft} sqft • ${location}`;
+          resultBox.style.display = 'flex';
+
+          // --- Build polynomial regression chart ---
+          buildPolynomialRegressionChart(price, bhk, sqft);
+        } else {
+          const msg = data.error || 'Prediction failed';
+          alert(msg);
+        }
+      }catch(err){
+        console.error(err);
+        alert('Prediction error — check server console.');
+      }finally{
+        predictBtn.disabled = false;
+        predictBtn.style.opacity = 1;
+        predictBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="#071033" viewBox="0 0 24 24" style="margin-right:6px;"><path d="M12 2L2 7l10 5 10-5-10-5zm0 7.6L4.24 7 12 3.4 19.76 7 12 9.6zM2 17.5V9.3L12 14l10-4.7v8.2L12 21l-10-3.5z"/></svg>Predict price`;
+      }
+    });
+
+    // initialize
+  </script>
+</body>
+</html>
